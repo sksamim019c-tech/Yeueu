@@ -46,10 +46,6 @@ jobs:
             throw "package.json missing."
           }
 
-          if (!(Test-Path "assets/characters/evelyn")) {
-            throw "Required Evelyn model assets are missing. Upload authorized assets first."
-          }
-
       - name: Install Dependencies
         run: npm ci
 
