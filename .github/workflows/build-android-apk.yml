@@ -28,12 +28,8 @@ jobs:
       - name: Extract MYRAA Source ZIP
         shell: pwsh
         run: |
-          $zip = Get-ChildItem -Path . -Filter "*MYRAA-Mobile*.zip" |
-            Select-Object -First 1
-
-          if (-not $zip) {
-            throw "MYRAA source ZIP not found."
-          }
+          $zip = Get-ChildItem -Path . -Filter "*MYRAA-Mobile*.zip" | Select-Object -First 1
+          if (-not $zip) { throw "MYRAA source ZIP not found." }
 
           $dest = "$env:RUNNER_TEMP\myraa-source"
           Expand-Archive $zip.FullName $dest -Force
@@ -46,6 +42,30 @@ jobs:
             throw "package.json missing."
           }
 
+      - name: Patch Missing Evelyn Model
+        shell: pwsh
+        run: |
+          $path = "scripts/build-android.ps1"
+          $content = Get-Content -Raw $path
+
+          $old = 'Copy-Item -LiteralPath (Join-Path $projectRoot ''assets\characters\evelyn'') -Destination (Join-Path $assetRoot ''characters\evelyn'') -Recurse'
+
+          $new = @'
+          $modelPath = Join-Path $projectRoot 'assets\characters\evelyn'
+          if (Test-Path -LiteralPath $modelPath) {
+            Copy-Item -LiteralPath $modelPath -Destination (Join-Path $assetRoot 'characters\evelyn') -Recurse
+          } else {
+            Write-Host "Evelyn model missing. Skipping 3D model copy."
+          }
+          '@
+
+          if (!$content.Contains($old)) {
+            throw "Original model copy command not found."
+          }
+
+          $content = $content.Replace($old, $new)
+          Set-Content -Path $path -Value $content -NoNewline
+
       - name: Install Dependencies
         run: npm ci
 
@@ -56,10 +76,7 @@ jobs:
           if (!$sdk) { throw "Android SDK not found." }
 
           $manager = Join-Path $sdk "cmdline-tools\latest\bin\sdkmanager.bat"
-
-          if (!(Test-Path $manager)) {
-            throw "Android SDK manager not found."
-          }
+          if (!(Test-Path $manager)) { throw "SDK manager not found." }
 
           & $manager --install "platforms;android-35" "build-tools;35.0.0"
 
